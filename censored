@@ -1,0 +1,83 @@
+#!/usr/bin/env python3
+import argparse
+import random
+
+
+# Input: (match weight, [(replacement, replacement weight), ...]).
+# At "ae", the match weights 7 and 3 favor "ae" over "a" by 70:30.
+RULES = {
+    "ae": (7, [("æ", 3), ("Æ", 1)]),
+    "oe": (7, [("œ", 3), ("Œ", 1)]),
+    "av": (2, [("ꜹ", 3), ("ꜻ", 2), ("Ꜹ", 1), ("Ꜻ", 1)]),
+    "au": (2, [("ꜷ", 3), ("Ꜷ", 1)]),
+    "ao": (2, [("ꜵ", 3), ("Ꜵ", 1)]),
+    "ay": (2, [("ꜽ", 3), ("Ꜽ", 1)]),
+    "st": (7, [("ﬆ", 1)]),
+    # Fonts can make these ligatures look like ordinary text. The outer weight
+    # keeps them uncommon; an inner weight alone has no effect for a sole symbol.
+    "ff": (1, [("ﬀ", 1)]),
+    "ffi": (1, [("ﬃ", 1)]),
+    "ffl": (1, [("ﬄ", 1)]),
+    "fi": (1, [("ﬁ", 1)]),
+    "fl": (1, [("ﬂ", 1)]),
+    # These shapes are distinctive but less familiar to readers.
+    "ue": (2, [("ᵫ", 1)]),
+    "oo": (2, [("ꝏ", 3), ("Ꝏ", 1)]),
+    "a": (3, [("Λ", 3), ("Δ", 1)]),
+    "b": (3, [("β", 3), ("8", 1)]),
+    "c": (3, [("¢", 3), ("⊂", 1)]),
+    "d": (3, [("Ð", 3), ("đ", 1)]),
+    "e": (3, [("Σ", 2), ("Ξ", 1)]),
+    "f": (3, [("ƒ", 3), ("₣", 1)]),
+    "g": (3, [("ǥ", 3), ("9", 1)]),
+    "h": (3, [("ħ", 3), ("Ħ", 1)]),
+    "i": (3, [("!", 2), ("¡", 1)]),
+    "j": (3, [("ʝ", 3), ("Ɉ", 1)]),
+    "k": (3, [("ƙ", 3), ("₭", 1)]),
+    "l": (3, [("ℓ", 3), ("Ł", 1)]),
+    "m": (3, [("₥", 3), ("ϻ", 1)]),
+    "n": (3, [("η", 3), ("И", 1)]),
+    "o": (3, [("Ø", 3), ("Θ", 1)]),
+    "p": (3, [("ƥ", 3), ("₱", 1)]),
+    "q": (3, [("ʠ", 3), ("ɋ", 1)]),
+    "r": (3, [("Я", 2), ("Ɍ", 1)]),
+    "s": (3, [("§", 3), ("$", 1)]),
+    "t": (3, [("†", 3), ("Ŧ", 1)]),
+    "u": (3, [("∪", 2), ("ʉ", 1)]),
+    "v": (3, [("√", 2), ("Ʋ", 1)]),
+    "w": (3, [("Ш", 2), ("ω", 1)]),
+    "x": (3, [("×", 3), ("Ж", 1)]),
+    "y": (3, [("¥", 3), ("ƴ", 1)]),
+    "z": (3, [("Ƶ", 3), ("乙", 1)]),
+}
+
+
+def encode(text: str, rng: random.Random | None = None) -> str:
+    """Randomly render matching ASCII letters and groups; preserve everything else."""
+    if rng is None:
+        rng = random.Random()
+    # Fold ASCII only: Unicode lowercasing can expand a character and shift offsets.
+    folded = text.translate(str.maketrans("ABCDEFGHIJKLMNOPQRSTUVWXYZ", "abcdefghijklmnopqrstuvwxyz"))
+    result = []
+    position = 0
+    while position < len(text):
+        matches = [key for key in RULES if folded.startswith(key, position)]
+        if not matches:
+            result.append(text[position])
+            position += 1
+            continue
+        key = rng.choices(matches, [RULES[key][0] for key in matches])[0]
+        symbols, weights = zip(*RULES[key][1])
+        result.append(rng.choices(symbols, weights)[0])
+        position += len(key)
+    return "".join(result)
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Render text with randomized Unicode substitutions.")
+    parser.add_argument("text", help="Text to encode; quote a phrase containing spaces.")
+    print(encode(parser.parse_args().text))
+
+
+if __name__ == "__main__":
+    main()
