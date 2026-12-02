@@ -1,3 +1,4 @@
+import json
 import random
 import re
 import runpy
@@ -11,6 +12,15 @@ encode = script["encode"]
 
 
 class TestEncoder(unittest.TestCase):
+    def test_weighted_choices(self) -> None:
+        cases = json.loads(Path(__file__).with_name("test_cases.json").read_text(encoding="utf-8"))
+        for text, draws, expected in cases:
+            with self.subTest(text=text, expected=expected):
+                rng = random.Random()
+                rng.random = iter(draws).__next__
+                self.assertEqual(encode(text, rng), expected)
+                self.assertRaises(StopIteration, rng.random)
+
     def test_preview_cli(self) -> None:
         command = Path(__file__).resolve().with_name("censored")
         preview = subprocess.check_output([command, "--test"], text=True)
