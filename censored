@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 import argparse
 import random
+import unicodedata
+from collections.abc import Iterator
 
 
 # Input: (match weight, [(replacement, replacement weight), ...]).
@@ -52,16 +54,23 @@ RULES = {
 }
 
 
+# Unicode lowercasing can expand a character and shift offsets; fold ASCII only.
+ASCII_FOLD = str.maketrans("ABCDEFGHIJKLMNOPQRSTUVWXYZ", "abcdefghijklmnopqrstuvwxyz")
+
+
+def matching_keys(folded: str, position: int) -> list[str]:
+    return [key for key in RULES if folded.startswith(key, position)]
+
+
 def encode(text: str, rng: random.Random | None = None) -> str:
     """Randomly render matching ASCII letters and groups; preserve everything else."""
     if rng is None:
         rng = random.Random()
-    # Fold ASCII only: Unicode lowercasing can expand a character and shift offsets.
-    folded = text.translate(str.maketrans("ABCDEFGHIJKLMNOPQRSTUVWXYZ", "abcdefghijklmnopqrstuvwxyz"))
+    folded = text.translate(ASCII_FOLD)
     result = []
     position = 0
     while position < len(text):
-        matches = [key for key in RULES if folded.startswith(key, position)]
+        matches = matching_keys(folded, position)
         if not matches:
             result.append(text[position])
             position += 1
@@ -73,10 +82,70 @@ def encode(text: str, rng: random.Random | None = None) -> str:
     return "".join(result)
 
 
+# Together these English and Italian words exercise every letter and group in RULES.
+TEST_WORDS = (
+    "aeroplano", "poeta", "nave", "auto", "ciao", "playground", "stella", "caffè", "ufficio",
+    "waffle", "fiore", "flauto", "questo", "moonlight", "jukebox", "zebra",
+)
+
+
+def display_width(text: str) -> int:
+    # Some replacements (such as 乙) occupy two terminal cells.
+    return sum(2 if unicodedata.east_asian_width(char) in {"W", "F"} else 1 for char in text)
+
+
+def possible_encodings(word: str, folded: str, position: int) -> Iterator[str]:
+    if position == len(word):
+        yield ""
+        return
+    matches = matching_keys(folded, position)
+    if not matches:
+        for suffix in possible_encodings(word, folded, position + 1):
+            yield word[position] + suffix
+        return
+    for key in matches:
+        for suffix in possible_encodings(word, folded, position + len(key)):
+            for symbol, _ in RULES[key][1]:
+                yield symbol + suffix
+
+
+def preview_encodings(word: str) -> list[str]:
+    count = 5
+    variants = []
+    rng = random.Random()
+    # Prefer ordinary weighted samples, but a rare alternative must not depend on lucky retries.
+    for _ in range(count * 2):
+        candidate = encode(word, rng)
+        if candidate not in variants:
+            variants.append(candidate)
+            if len(variants) == count:
+                return variants
+    for candidate in possible_encodings(word, word.translate(ASCII_FOLD), 0):
+        if candidate not in variants:
+            variants.append(candidate)
+            if len(variants) == count:
+                return variants
+    return variants + rng.choices(variants, k=count - len(variants))
+
+
+def print_test_words() -> None:
+    rows = [[word, *preview_encodings(word)] for word in TEST_WORDS]
+    widths = [max(map(display_width, column)) for column in zip(*rows)]
+    for row in rows:
+        cells = [value + " " * (width - display_width(value)) for value, width in zip(row, widths)]
+        print("  ".join(cells).rstrip())
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Render text with randomized Unicode substitutions.")
-    parser.add_argument("text", help="Text to encode; quote a phrase containing spaces.")
-    print(encode(parser.parse_args().text))
+    inputs = parser.add_mutually_exclusive_group(required=True)
+    inputs.add_argument("text", nargs="?", help="Text to encode; quote a phrase containing spaces.")
+    inputs.add_argument("--test", action="store_true", help="Preview substitutions on a fixed list instead of text.")
+    args = parser.parse_args()
+    if args.test:
+        print_test_words()
+    else:
+        print(encode(args.text))
 
 
 if __name__ == "__main__":

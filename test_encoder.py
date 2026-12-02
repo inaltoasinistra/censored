@@ -1,5 +1,7 @@
 import random
+import re
 import runpy
+import subprocess
 import unittest
 from pathlib import Path
 
@@ -9,6 +11,33 @@ encode = script["encode"]
 
 
 class TestEncoder(unittest.TestCase):
+    def test_preview_cli(self) -> None:
+        command = Path(__file__).resolve().with_name("censored")
+        preview = subprocess.check_output([command, "--test"], text=True)
+        words = []
+        starts = []
+        for line in preview.splitlines():
+            word, *variants = line.split()
+            words.append(word)
+            self.assertEqual(len(variants), 5)
+            self.assertEqual(len(set(variants)), 5)
+            positions = []
+            for cell in re.finditer(r"\S+", line):
+                prefix = line[:cell.start()]
+                positions.append(len(prefix) + prefix.count("乙"))
+            if not starts:
+                starts = positions
+            self.assertEqual(positions, starts)
+            self.assertNotIn(word, variants)
+        self.assertEqual(tuple(words), script["TEST_WORDS"])
+        self.assertTrue(all(any(key in word for word in words) for key in RULES))
+
+    def test_limited_variants(self) -> None:
+        variants = script["preview_encodings"]("A")
+        self.assertEqual(len(variants), 5)
+        self.assertEqual(set(variants[:2]), {"Λ", "Δ"})
+        self.assertEqual(script["preview_encodings"]("!"), ["!"] * 5)
+
     def test_group_variants(self) -> None:
         for group, variants in {"av": "ꜹꜻꜸꜺ", "au": "ꜷꜶ", "ao": "ꜵꜴ", "ay": "ꜽꜼ", "oo": "ꝏꝎ", "st": "ﬆ"}.items():
             with self.subTest(group=group):

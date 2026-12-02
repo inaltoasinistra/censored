@@ -9,6 +9,10 @@ can become `ꝏ`. The output is randomized, so running the same command twice ca
 ./censored "ciao world"
 ```
 
+Run `./censored --test` to compare each word in a fixed English and Italian sample with five encodings side by side.
+Each row shows distinct encodings unless the word has fewer than five; then every possibility appears before any repeats.
+Run it again to see different substitutions for the same words. Edit `TEST_WORDS` in `censored` to change the sample.
+
 The script uses Python 3.10 or later and needs no external packages. It matches ASCII letters without regard to case
 and copies unmatched characters, including spaces, punctuation, and accented letters, as written.
 Readability depends on the font. This is a visual effect, not encryption or a guarantee against automated recognition.
